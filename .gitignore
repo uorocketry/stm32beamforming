@@ -2,3 +2,4 @@ build/
 *.o
 *.elf
 libopencm3/
+.vscode/
