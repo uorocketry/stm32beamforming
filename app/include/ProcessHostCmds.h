@@ -1,11 +1,13 @@
 #ifndef PROCESSHOSTCMDS_H
 #define PROCESSHOSTCMDS_H
+#define DMA_MAX_RX_CMD_LENGTH 9
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <include/PhaseShifter.h> 
 #include <include/Vga.h> 
 #include <include/PhaseStateEnum.h>
+#include <usart.h>
 
 
 typedef enum hostCmdId { 
@@ -71,5 +73,8 @@ host_cmd_rc_e  processExtractedCmdStr_uart(char *extractedCmdLine,
                                                 processedHostCmd_t *processedHostCmd);
 
 host_cmd_rc_e process_host_cmd_can(uint8_t *can_data, uint32_t canId); // can_data = 8 data bytes of the received CAN message
+
+void checkAndProcessForUARTCommand(char* extractedCmdLine); //checks for uart command, if received, processes it
+void setupUART(void); //setup uart for host commands
 
 #endif

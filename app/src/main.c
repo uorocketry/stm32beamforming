@@ -30,7 +30,13 @@ int main(void)
     
     // Bring-up test mode: resend fixed PS/VGA values every ~100 ms so they can be
     // measured, until the first real CAN message arrives. After that, normal operation.
-    volatile bool test_mode = true;
+    volatile uint8_t test_mode = 1;
+    char extractedCmdLine[DMA_MAX_RX_CMD_LENGTH] = {0};
+    processedHostCmd_t processedHostCmd = {0}; //initialize to zero
+    if (test_mode == 1)
+    {
+        setupUART(); //setup uart dma receive for host commands
+    }
 
 
     while (1)
@@ -38,9 +44,10 @@ int main(void)
         // Can message received and passed acceptance filters
         if (can_data_pending) {
             can_data_pending = false; //clear
-            test_mode = false;
+            test_mode = 3; //exit test mode, normal operation';
             process_host_cmd_can(can_data_rx, can_id_rx);
-        } else if (test_mode){
+        } else if (test_mode == 0){
+            checkForUARTCommand(); //check for uart command, if received, process it
             // Fake combined CAN message: bytes 0-3 = PS1-PS4 states (0-255)
             uint8_t PS1 = 0, PS2 = 64, PS3 = 128, PS4 = 192;
             // bytes 4-7 = VGA1-VGA4 bytes (dB * 4, max 92 = 23 dB).
@@ -50,6 +57,10 @@ int main(void)
             process_host_cmd_can(test_data, CAN_CMD_COMBINED);
 
             for (volatile uint32_t i = 0; i < 1000000; i++); // roughly 100 ms at 48 MHz, not exact
+        }
+
+        else if (test_mode == 1){
+            checkAndProcessForUARTCommand(extractedCmdLine); //check for uart command, if received, process it
         }
         
 

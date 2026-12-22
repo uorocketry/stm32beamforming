@@ -7,6 +7,7 @@
 #include <include/PhaseShifter.h>
 #include <include/HostUart.h>
 #include <include/beamformerCan.h>
+#include <uart.h>
 
 
 /*
@@ -263,6 +264,49 @@ host_cmd_rc_e process_host_cmd_uart(uint8_t *process_buf_ptr, char *extractedCmd
 
 // except can DATA payload of 8 bytes if CAN message Identifier passes acceptance filters set up in
 // canSetUpAcceptanceFilters(CanTargetMcuMask_e canMCUId_Target)
+
+void setupUART(void){ 
+    rcc_periph_clock_enable(RCC_GPIOA); //enable clock for GPIOA
+    rcc_periph_clock_enable(RCC_USART1); //enable clock for USART1
+    gpio_mode_setup(GPIOA, GPIO_MODE_AF, GPIO_PUPD_NONE, GPIO9 | GPIO10); //PA9 = TX, PA10 = RX
+    gpio_set_af(GPIOA, GPIO_AF1, GPIO9 | GPIO10); //set alternate function for PA9 and PA10 to AF1 (USART1)
+    usart_set_baudrate(USART1, 115200); //set baudrate to 115200
+    usart_set_databits(USART1, 8); //set data bits to 8
+    usart_set_stopbits(USART1, USART_STOPBITS_1); //set stop
+    usart_set_parity(USART1, USART_PARITY_NONE); //set parity to none
+    usart_set_flow_control(USART1, USART_FLOWCONTROL_NONE); //set flow control to none
+    usart_set_mode(USART1, USART_MODE_TX_RX); //set mode to TX and RX
+    usart_enable(USART1); //enable USART1
+}
+
+
+void checkAndProcessForUARTCommand(char* extractedCmdLine)
+{
+    while(usart_get_flag(USART1, USART_ISR_RXNE)){ 
+        *extractedCmdLine = (uint8_t)usart_recv(USART1); //read the received byte from USART1 and store it in uart_data
+        extractedCmdLine++; //increment the pointer to uart_data to store the next received byte in the next location
+        if(*extractedCmdLine == '\n'){ //if the received byte is a newline character, process the command
+           extractedCmdLine = 0;
+           process_host_cmd_can(extractedCmdLine, CAN_CMD_COMBINED);
+           const char *successMsg = "Command processed successfully\n";
+              while(*successMsg){
+                 usart_send_blocking(USART1, *successMsg); //send success message to USART1
+                 successMsg++;
+                }
+                return;
+        }
+        if(extractedCmdLine > DMA_MAX_RX_CMD_LENGTH){
+            extractedCmdLine = 0;
+            const char *errorMsg = "Error: Command too long\n";
+            while(*errorMsg){
+                usart_send_blocking(USART1, *errorMsg); //send error message to USART1
+                errorMsg++;
+            }
+            return;
+        }
+    }
+}
+
 host_cmd_rc_e process_host_cmd_can(uint8_t *can_data, uint32_t canId)
 {
 
